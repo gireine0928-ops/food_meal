@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리 학교 급식 알리미</title>
+    <style>
+        :root { --primary-blue: #2563eb; --light-bg: #f8fafc; }
+        body { font-family: 'Pretendard', sans-serif; background: var(--light-bg); padding: 20px; display: flex; justify-content: center; }
+        .container { background: white; width: 100%; max-width: 500px; padding: 20px; border-radius: 20px; box-shadow: 0 10px 15px rgba(0,0,0,0.1); }
+        h2 { color: var(--primary-blue); text-align: center; margin-bottom: 20px; }
+        .input-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #475569; }
+        input, button { width: 100%; padding: 12px; border: 2px solid #e2e8f0; border-radius: 10px; box-sizing: border-box; }
+        button { background: var(--primary-blue); color: white; border: none; cursor: pointer; margin-top: 10px; }
+        .result { margin-top: 20px; padding: 20px; background: #eff6ff; border-radius: 15px; border-left: 5px solid var(--primary-blue); display: none; }
+        .allergy { color: #b91c1c; font-size: 0.9em; margin-top: 10px; }
+        .calorie { font-weight: bold; color: #0f172a; margin-top: 5px; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>🍽️ 우리 학교 급식 조회</h2>
+    <div class="input-group">
+        <label>학교 이름 검색</label>
+        <input type="text" id="schoolName" placeholder="학교명을 입력하세요 (예: 전남체육고등학교)">
+    </div>
+    <div class="input-group">
+        <label>날짜 선택</label>
+        <input type="date" id="datePicker">
+    </div>
+    <button onclick="searchMeal()">조회하기</button>
+
+    <div id="result" class="result">
+        <h3 id="mealTitle"></h3>
+        <div id="mealMenu"></div>
+        <div id="calorieInfo" class="calorie"></div>
+        <div id="allergyInfo" class="allergy"></div>
+    </div>
+</div>
+
+<script>
+    const API_KEY = "87caa7b336eb4ba6a6d74c090e40abc9";
+    const BASE_URL = "https://open.neis.go.kr/hub";
+
+    async function searchMeal() {
+        const schoolName = document.getElementById('schoolName').value;
+        const date = document.getElementById('datePicker').value.replace(/-/g, '');
+        if (!schoolName || !date) return alert("학교명과 날짜를 입력하세요.");
+
+        try {
+            // 1. 학교 검색 (학교 코드 찾기)
+            const schoolRes = await fetch(`${BASE_URL}/schoolInfo?KEY=${API_KEY}&Type=json&SCHUL_NM=${encodeURIComponent(schoolName)}`);
+            const schoolData = await schoolRes.json();
+            if (!schoolData.schoolInfo) throw new Error("학교를 찾을 수 없습니다.");
+            
+            const { ATPT_OFCDC_SC_CODE, SD_SCHUL_CODE } = schoolData.schoolInfo[1].row[0];
+
+            // 2. 급식 조회
+            const mealRes = await fetch(`${BASE_URL}/mealServiceDietInfo?KEY=${API_KEY}&Type=json&ATPT_OFCDC_SC_CODE=${ATPT_OFCDC_SC_CODE}&SD_SCHUL_CODE=${SD_SCHUL_CODE}&MLSV_YMD=${date}`);
+            const mealData = await mealRes.json();
+
+            const resultDiv = document.getElementById('result');
+            if (!mealData.mealServiceDietInfo) {
+                resultDiv.style.display = 'block';
+                resultDiv.innerHTML = "급식 정보가 없습니다.";
+                return;
+            }
+
+            const meal = mealData.mealServiceDietInfo[1].row[0];
+            document.getElementById('mealTitle').innerText = meal.MMEAL_SC_NM;
+            
+            // 메뉴 정보 처리 (괄호 안 알레르기 숫자 분리)
+            let menuText = meal.DDISH_NM.replace(/<br\/>/g, '<br>• ');
+            document.getElementById('mealMenu').innerHTML = "• " + menuText.replace(/\([^()]*\)/g, '');
+            document.getElementById('calorieInfo').innerText = "칼로리: " + meal.CAL_INFO;
+            document.getElementById('allergyInfo').innerText = "알레르기 정보: " + meal.NTR_INFO;
+            resultDiv.style.display = 'block';
+        } catch (e) {
+            alert(e.message);
+        }
+    }
+</script>
+</body>
+</html>
